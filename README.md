@@ -1,72 +1,57 @@
-# focusFlow
 
-Starting a project with a "logic-first" approach is the smartest move you can make. By building the **Basic Logic MVP** before jumping into ML, you establish a baseline performance (a "heuristic") that your future model will eventually have to beat.
+# FocusFlow: Data Layer (Phase 1)
 
-Here is how to build your MVP, the rationale behind the architecture, and the resources to get it done.
+FocusFlow is an task prioritization system designed to move beyond static to-do lists. Phase 1 establishes the foundational data infrastructure, utilizing a strict validation-first approach to ensure high-quality data collection for future predictive modeling.
 
----
+## Project Philosophy
+The primary goal of this phase is to build a "Clean Pipe" for task data. By enforcing strict data types and ranges at the point of entry, we ensure that the historical logs used to train future iterations are free from noise and structural inconsistencies.
 
-## 1. The Architecture: Why These Blocks?
+## Technical Stack
+* **Language:** Python 3.12+
+* **API Framework:** FastAPI
+* **Database:** SQLite (chosen for portability and zero-configuration during MVP development)
+* **ORM:** SQLAlchemy 2.0 (for object-relational mapping)
+* **Validation:** Pydantic V2 (to enforce data integrity)
 
-In an ML-adjacent project, your goal for the MVP is **clean data collection**. If your data is messy now, your V1 model will be useless later.
+## Data Schema and Logic
+The system models a "Task" not just as a string, but as a set of features that can be quantified.
 
-### Backend: Python (FastAPI)
-* **Rationale:** FastAPI is high-performance and handles asynchronous tasks well. More importantly, it automatically generates **Pydantic schemas**, which ensures that the task data (dates, integers, strings) is validated before it hits your database.
-* **ML Ready:** Python is the lingua franca of AI. When you move to V1, you won't have to switch languages to integrate Scikit-learn or PyTorch.
+### Core Attributes
+* **Title:** The descriptive name of the task.
+* **Deadline:** A UTC-aware timestamp used to calculate urgency.
+* **Importance:** A subjective rating from 1 to 5.
+* **Estimated Effort:** A rating from 1 to 5 representing the cognitive difficulty or "mental tax" required to complete the task.
 
-### Database: SQLite
-* **Rationale:** Do not over-engineer with Postgres yet. SQLite is a single file that requires zero configuration. It’s perfect for an MVP but uses standard SQL, meaning you can migrate to Postgres in minutes later.
 
-### The Algorithm: The Scoring Function
-* **Rationale:** Using $Score = Urgency + Importance - Effort$ creates a "Linear Baseline." 
-    * **Urgency:** High values push tasks up as deadlines approach.
-    * **Importance:** Acts as a multiplier for high-impact work.
-    * **Effort:** Acts as a "penalty." If two tasks are equal, the easier one should usually come first to build momentum.
 
----
+### Metadata (ML Readiness)
+* **Created At:** Captured automatically to measure lead time (the duration a task remains in the queue).
+* **Is Completed:** A boolean flag that serves as the "target variable" for future completion-probability models.
 
-## 2. Step-by-Step Implementation Guide
+## Directory Structure
+The project follows a modular design to separate database management from application logic:
 
-### Phase A: The Data Model
-Define exactly what a "Task" looks like. You need specific fields now to track "ignored" tasks later.
-* **Fields:** `id`, `title`, `deadline`, `importance (1-5)`, `estimated_hours`, `created_at`, `status (pending/completed/archived)`.
+* `app/models.py`: Defines the SQLAlchemy database structure.
+* `app/schemas.py`: Contains the Pydantic models used for request validation and response serialization.
+* `app/database.py`: Handles the engine connection and session management for SQLite.
+* `app/crud.py`: Contains the logic for creating and retrieving task records.
 
-### Phase B: The Ranking Engine
-Create a utility function in Python that pulls all "pending" tasks and applies your logic.
-```python
-def calculate_score(task):
-    days_until = (task.deadline - datetime.now()).days
-    # Example logic: inverse of days remaining
-    urgency = 10 / (days_until if days_until > 0 else 0.5) 
-    return urgency + task.importance - task.estimated_hours
-```
+## Installation and Testing
+To verify the data layer, follow these steps:
 
-### Phase C: The API Endpoints
-You only need four routes for the MVP:
-1.  `POST /tasks`: Create a task.
-2.  `GET /tasks`: View the list (sorted by your score).
-3.  `PUT /tasks/{id}`: Mark as completed (this is your future "label" for ML).
-4.  `DELETE /tasks/{id}`: Mark as ignored (this is your other "label").
+1. **Install Dependencies**
+   ```bash
+   pip install fastapi uvicorn sqlalchemy pydantic pytest
+   ```
 
----
+2. **Run Data Layer Tests**
+   Isolation testing is used to verify the database and validation logic without triggering the ranking engine.
+   ```bash
+   python -m pytest tests/test_crud.py
+   ```
 
-## 3. Learning Resources
+3. **Database Generation**
+   The SQLite database is automatically generated upon the first successful run of the application or the test suite, ensuring a "plug-and-play" experience for new developers.
 
-### FastAPI & Backend
-* **[FastAPI Official Tutorial](https://fastapi.tiangolo.com/tutorial/):** Focus on "Path Parameters" and "Body." It’s the best-documented framework in existence.
-* **[SQLAlchemy (via FastAPI)](https://fastapi.tiangolo.com/tutorial/sql-databases/):** This will teach you how to talk to your SQLite database using Python objects.
-
-### Task Management Theory
-* **[The Eisenhower Matrix](https://todoist.com/productivity-methods/eisenhower-matrix):** This is the "Importance vs. Urgency" philosophy your algorithm is based on.
-* **[The 1-3-5 Rule](https://www.themuse.com/advice/a-better-way-to-prioritize-the-135-rule):** Good for refining your "Effort" scoring logic.
-
-### Preparing for ML (The "V1" Bridge)
-* **[Scikit-Learn Linear Regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LinearRegression.html):** When you reach V1, start here. You will use your MVP data to see if you can predict "Time to Completion" based on your input features.
-
----
-
-## Pro-Tip for the "V1" Transition
-When building the MVP, add a hidden column called `rank_at_creation`. 
-When you eventually move to ML, you’ll want to know: *"Did the user complete the task I put at #1, or did they skip to #5?"* That "skip" is the golden data point your model will need to learn their true preferences.
-
-Would you like a sample Python schema to get the database started?
+## Future Roadmap
+The data collected during Phase 1 will be used to calibrate the heuristic scoring engine in Phase 2. Eventually, this historical data will be used to train a binary classifier to predict the likelihood of task completion based on the current user context.
