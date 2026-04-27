@@ -1,7 +1,7 @@
 # Database Model (models.py): How the data is stored in SQLite.
 
 from sqlalchemy import Column, Integer, String, DateTime, Boolean
-from datetime import datetime
+from datetime import datetime, timezone
 from .database import Base
 
 class Task(Base):
@@ -21,4 +21,4 @@ class Task(Base):
     importance = Column(Integer, default=3)  # 1 (low) to 5 (high)
     estimated_effort = Column(Integer, default=1.0)  # in hours
     is_completed = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
