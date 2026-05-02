@@ -22,3 +22,4 @@ class Task(Base):
     estimated_effort = Column(Integer, default=1.0)  # in hours
     is_completed = Column(Boolean, default=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    completed_at = Column(DateTime, nullable=True)

@@ -1,6 +1,9 @@
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+import os
 
 from . import crud, models, schemas, engine, database
 
@@ -37,7 +40,10 @@ def complete_task(task_id: int, db: Session = Depends(database.get_db)):
     Marks a task as completed. 
     Crucial for gathering 'Success' labels for future ML training.
     """
-    return crud.mark_task_complete(db, task_id)
+    task = crud.complete_task(db, task_id) # Pointing to the merged function
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
 
 @app.delete("/tasks/{task_id}")
 def delete_task(task_id: int, db: Session = Depends(database.get_db)):
@@ -45,3 +51,18 @@ def delete_task(task_id: int, db: Session = Depends(database.get_db)):
     if not success:
         raise HTTPException(status_code=404, detail="Task not found")
     return {"message": "Task deleted successfully"}
+
+
+# Mount the 'static' folder to the /static URL path
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+# Serve index.html when someone visits the root URL
+@app.get("/")
+async def read_index():
+    return FileResponse(os.path.join("static", "index.html"))
+
+@app.get("/tasks/completed", response_model=List[schemas.TaskResponse]) # Fixed schema name and added List
+def read_completed_tasks(db: Session = Depends(database.get_db)): # Added database. prefix
+    # Uses the new function you just added to crud.py
+    tasks = crud.get_completed_tasks(db)
+    return tasks

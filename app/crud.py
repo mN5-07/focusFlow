@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 from . import models, schemas
+from datetime import datetime, timezone
 
 def create_task(db: Session, task: schemas.TaskCreate):
     """
@@ -30,23 +31,25 @@ def get_pending_tasks(db: Session):
     """
     return db.query(models.Task).filter(models.Task.is_completed == False).all()
 
-def mark_task_complete(db: Session, task_id: int):
-    """
-    Marks a specific task as completed in the database.
+# MERGED WITH COMPLETE TASK FUNCTION BELOW
+# def mark_task_complete(db: Session, task_id: int):
+#     """
+#     Marks a specific task as completed in the database.
     
-    Args:
-        db: The active SQLAlchemy database session.
-        task_id: The unique identifier of the task to be marked complete.
+#     Args:
+#         db: The active SQLAlchemy database session.
+#         task_id: The unique identifier of the task to be marked complete.
         
-    Returns:
-        The updated Task object if found, else None.
-    """
-    db_task = db.query(models.Task).filter(models.Task.id == task_id).first()
-    if db_task:
-        db_task.is_completed = True
-        db.commit()
-        db.refresh(db_task)
-    return db_task
+#     Returns:
+#         The updated Task object if found, else None.
+#     """
+#     db_task = db.query(models.Task).filter(models.Task.id == task_id).first()
+#     if db_task:
+#         db_task.is_completed = True
+#         db_task.completed_at = datetime.now() # Set completion timestamp
+#         db.commit()
+#         db.refresh(db_task)
+#     return db_task
 
 
 def delete_task(db: Session, task_id: int):
@@ -66,3 +69,33 @@ def delete_task(db: Session, task_id: int):
         db.commit()
         return True # Explicitly return True
     return False
+
+def get_completed_tasks(db: Session):
+    """
+    Retrieves all tasks that have been marked as completed.
+    Used by the History View to display past completed tasks.
+    """
+    return db.query(models.Task).filter(models.Task.is_completed == True).all()
+
+def complete_task(db: Session, task_id: int):
+    """
+    Marks a task as completed and records the exact timestamp.
+    Calculates lateness for backend logging/analytics.
+    """
+    db_task = db.query(models.Task).filter(models.Task.id == task_id).first()
+    if db_task:
+        now = datetime.now(timezone.utc)
+        db_task.is_completed = True
+        db_task.completed_at = now
+        
+        # This print statement is our first piece of "Live Analytics"
+        if db_task.deadline:
+            # Ensure deadline is timezone-aware for accurate comparison
+            deadline = db_task.deadline.replace(tzinfo=timezone.utc)
+            if now > deadline:
+                lateness = now - deadline
+                print(f"📈 ANALYTICS: Task '{db_task.title}' was {lateness} overdue.")
+        
+        db.commit()
+        db.refresh(db_task)
+    return db_task
